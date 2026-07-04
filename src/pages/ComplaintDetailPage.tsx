@@ -311,6 +311,17 @@ function ComplaintDetailPage() {
       </div>
 
       <section className="panel">
+        <div className="panel-header">
+          <h3>민원 기본정보</h3>
+
+          <button
+            className="primary-button"
+            onClick={() => navigate(`/complaints/${complaint.id}/edit`)}
+          >
+            기본정보 수정
+          </button>
+        </div>
+
         <div className="detail-grid">
           <div>
             <span className="detail-label">민원번호</span>
@@ -348,6 +359,11 @@ function ComplaintDetailPage() {
                 ? complaint.completed_at.slice(0, 10)
                 : '-'}
             </strong>
+          </div>
+
+          <div>
+            <span className="detail-label">최근 수정일</span>
+            <strong>{complaint.updated_at.slice(0, 10)}</strong>
           </div>
         </div>
 
