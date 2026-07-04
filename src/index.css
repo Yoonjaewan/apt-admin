@@ -543,3 +543,36 @@ button {
   color: #374151;
   line-height: 1.6;
 }
+.file-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px;
+  background: #f9fafb;
+  border-radius: 12px;
+}
+
+.file-upload-box p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.file-upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: #2563eb;
+  color: #fff;
+  padding: 10px 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.file-upload-button:hover {
+  background: #1d4ed8;
+}
