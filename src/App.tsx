@@ -15,6 +15,7 @@ import MeetingEditPage from './pages/MeetingEditPage'
 import DecisionListPage from './pages/DecisionListPage'
 import DecisionFormPage from './pages/DecisionFormPage'
 import DecisionDetailPage from './pages/DecisionDetailPage'
+import DecisionEditPage from './pages/DecisionEditPage'
 
 function App() {
   return (
@@ -41,6 +42,7 @@ function App() {
             <Route path="/decisions" element={<DecisionListPage />} />
             <Route path="/decisions/new" element={<DecisionFormPage />} />
             <Route path="/decisions/:id" element={<DecisionDetailPage />} />
+            <Route path="/decisions/:id/edit" element={<DecisionEditPage />} />
           </Route>
         </Route>
       </Routes>

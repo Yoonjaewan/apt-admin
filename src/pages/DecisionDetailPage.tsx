@@ -145,6 +145,8 @@ function DecisionDetailPage() {
           }
 
           setMeeting(meetingData)
+        } else {
+          setMeeting(null)
         }
 
         const { data: historyData, error: historyError } = await supabase
@@ -328,6 +330,17 @@ function DecisionDetailPage() {
       </div>
 
       <section className="panel">
+        <div className="panel-header">
+          <h3>의결사항 기본정보</h3>
+
+          <button
+            className="primary-button"
+            onClick={() => navigate(`/decisions/${decision.id}/edit`)}
+          >
+            기본정보 수정
+          </button>
+        </div>
+
         <div className="detail-grid">
           <div>
             <span className="detail-label">의결번호</span>
