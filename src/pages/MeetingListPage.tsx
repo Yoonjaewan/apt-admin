@@ -32,7 +32,9 @@ function MeetingListPage() {
 
         const { data, error } = await supabase
           .from('meetings')
-          .select('id, meeting_title, meeting_date, meeting_place, attendees, memo, created_at')
+          .select(
+            'id, meeting_title, meeting_date, meeting_place, attendees, memo, created_at',
+          )
           .order('meeting_date', { ascending: false })
 
         if (error) {
@@ -86,12 +88,13 @@ function MeetingListPage() {
                 <th>장소</th>
                 <th>참석자</th>
                 <th>등록일</th>
+                <th>관리</th>
               </tr>
             </thead>
             <tbody>
               {meetings.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="table-empty">
+                  <td colSpan={7} className="table-empty">
                     등록된 회의가 없습니다.
                   </td>
                 </tr>
@@ -104,6 +107,14 @@ function MeetingListPage() {
                     <td>{meeting.meeting_place ?? '-'}</td>
                     <td>{meeting.attendees ?? '-'}</td>
                     <td>{meeting.created_at.slice(0, 10)}</td>
+                    <td>
+                      <button
+                        className="small-button"
+                        onClick={() => navigate(`/meetings/${meeting.id}`)}
+                      >
+                        상세
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

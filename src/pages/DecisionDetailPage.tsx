@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase, supabaseConfigError } from '../lib/supabaseClient'
 
@@ -34,6 +34,16 @@ type MeetingInfo = {
   meeting_place: string | null
 }
 
+type Attachment = {
+  id: number
+  original_filename: string
+  stored_filename: string
+  file_path: string
+  file_size: number | null
+  mime_type: string | null
+  created_at: string
+}
+
 const statusLabels: Record<string, string> = {
   waiting: '대기',
   in_progress: '진행중',
@@ -57,6 +67,7 @@ function DecisionDetailPage() {
   const [decision, setDecision] = useState<DecisionDetail | null>(null)
   const [meeting, setMeeting] = useState<MeetingInfo | null>(null)
   const [histories, setHistories] = useState<DecisionHistory[]>([])
+  const [attachments, setAttachments] = useState<Attachment[]>([])
 
   const [status, setStatus] = useState('waiting')
   const [progressRate, setProgressRate] = useState(0)
@@ -65,7 +76,30 @@ function DecisionDetailPage() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  async function loadAttachments(decisionId: number) {
+    if (!supabase) {
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('attachments')
+      .select(
+        'id, original_filename, stored_filename, file_path, file_size, mime_type, created_at',
+      )
+      .eq('target_type', 'decision')
+      .eq('target_id', decisionId)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
+    setAttachments(data ?? [])
+  }
 
   useEffect(() => {
     async function loadDecision() {
@@ -126,6 +160,7 @@ function DecisionDetailPage() {
         }
 
         setHistories(historyData ?? [])
+        await loadAttachments(Number(id))
         setErrorMessage(null)
       } catch (error) {
         console.error(error)
@@ -196,6 +231,81 @@ function DecisionDetailPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
+    if (supabaseConfigError || !supabase || !decision) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const file = event.target.files?.[0]
+
+    if (!file) {
+      return
+    }
+
+    try {
+      setUploading(true)
+      setErrorMessage(null)
+
+      const safeFileName = file.name.replace(/[^a-zA-Z0-9._가-힣-]/g, '_')
+      const storedFileName = `${Date.now()}_${safeFileName}`
+      const filePath = `decisions/${decision.id}/${storedFileName}`
+
+      const { error: uploadError } = await supabase.storage
+        .from('apt-files')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false,
+        })
+
+      if (uploadError) {
+        throw uploadError
+      }
+
+      const { error: insertError } = await supabase.from('attachments').insert({
+        target_type: 'decision',
+        target_id: decision.id,
+        original_filename: file.name,
+        stored_filename: storedFileName,
+        file_path: filePath,
+        file_size: file.size,
+        mime_type: file.type || null,
+        is_public: false,
+      })
+
+      if (insertError) {
+        throw insertError
+      }
+
+      await loadAttachments(decision.id)
+
+      event.target.value = ''
+    } catch (error) {
+      console.error(error)
+      setErrorMessage('첨부파일 업로드 중 오류가 발생했습니다.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handleOpenAttachment(filePath: string) {
+    if (!supabase) {
+      return
+    }
+
+    const { data, error } = await supabase.storage
+      .from('apt-files')
+      .createSignedUrl(filePath, 60)
+
+    if (error) {
+      console.error(error)
+      setErrorMessage('첨부파일을 여는 중 오류가 발생했습니다.')
+      return
+    }
+
+    window.open(data.signedUrl, '_blank')
   }
 
   if (loading) {
@@ -352,6 +462,63 @@ function DecisionDetailPage() {
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h3>첨부파일</h3>
+        </div>
+
+        <div className="file-upload-box">
+          <label className="file-upload-button">
+            {uploading ? '업로드 중...' : '파일 선택'}
+            <input
+              type="file"
+              onChange={handleFileUpload}
+              disabled={uploading}
+              hidden
+            />
+          </label>
+          <p>회의록, 견적서, 공문, 사진, 계약서 등 관련 자료를 첨부할 수 있습니다.</p>
+        </div>
+
+        {attachments.length === 0 ? (
+          <p className="empty-text">등록된 첨부파일이 없습니다.</p>
+        ) : (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>파일명</th>
+                <th>종류</th>
+                <th>크기</th>
+                <th>등록일</th>
+                <th>열기</th>
+              </tr>
+            </thead>
+            <tbody>
+              {attachments.map((attachment) => (
+                <tr key={attachment.id}>
+                  <td>{attachment.original_filename}</td>
+                  <td>{attachment.mime_type ?? '-'}</td>
+                  <td>
+                    {attachment.file_size
+                      ? `${Math.round(attachment.file_size / 1024)} KB`
+                      : '-'}
+                  </td>
+                  <td>{attachment.created_at.slice(0, 10)}</td>
+                  <td>
+                    <button
+                      className="small-button"
+                      onClick={() => handleOpenAttachment(attachment.file_path)}
+                    >
+                      열기
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section className="panel">
