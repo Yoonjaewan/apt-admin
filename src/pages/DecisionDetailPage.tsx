@@ -78,6 +78,7 @@ function DecisionDetailPage() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<number | null>(null)
+  const [deletingDecision, setDeletingDecision] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   async function loadAttachments(decisionId: number) {
@@ -355,11 +356,83 @@ function DecisionDetailPage() {
     }
   }
 
+  async function handleDeleteDecision() {
+    if (supabaseConfigError || !supabase || !decision) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `의결사항 본문을 삭제하시겠습니까?\n\n안건명: ${decision.agenda_title}\n\n첨부파일과 진행이력도 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingDecision(true)
+      setErrorMessage(null)
+
+      const filePaths = attachments
+        .map((attachment) => attachment.file_path)
+        .filter((filePath) => filePath && filePath.trim() !== '')
+
+      if (filePaths.length > 0) {
+        const { error: storageError } = await supabase.storage
+          .from('apt-files')
+          .remove(filePaths)
+
+        if (storageError) {
+          throw storageError
+        }
+      }
+
+      const { error: attachmentDeleteError } = await supabase
+        .from('attachments')
+        .delete()
+        .eq('target_type', 'decision')
+        .eq('target_id', decision.id)
+
+      if (attachmentDeleteError) {
+        throw attachmentDeleteError
+      }
+
+      const { error: historyDeleteError } = await supabase
+        .from('decision_histories')
+        .delete()
+        .eq('decision_id', decision.id)
+
+      if (historyDeleteError) {
+        throw historyDeleteError
+      }
+
+      const { error: decisionDeleteError } = await supabase
+        .from('decisions')
+        .delete()
+        .eq('id', decision.id)
+
+      if (decisionDeleteError) {
+        throw decisionDeleteError
+      }
+
+      alert('의결사항이 삭제되었습니다.')
+      navigate('/decisions')
+    } catch (error) {
+      console.error(error)
+      setErrorMessage(
+        '의결사항 삭제 중 오류가 발생했습니다. RLS DELETE 정책 또는 연결된 데이터 제약조건을 확인하세요.',
+      )
+    } finally {
+      setDeletingDecision(false)
+    }
+  }
+
   if (loading) {
     return <p className="empty-text">의결사항 상세 정보를 불러오는 중입니다.</p>
   }
 
-  if (errorMessage) {
+  if (errorMessage && !decision) {
     return <p className="empty-text error-text">{errorMessage}</p>
   }
 
@@ -374,16 +447,31 @@ function DecisionDetailPage() {
         <p>입대의 의결사항의 진행상태, 진행률, 처리이력을 관리합니다.</p>
       </div>
 
+      {errorMessage && (
+        <p className="empty-text error-text">{errorMessage}</p>
+      )}
+
       <section className="panel">
         <div className="panel-header">
           <h3>의결사항 기본정보</h3>
 
-          <button
-            className="primary-button"
-            onClick={() => navigate(`/decisions/${decision.id}/edit`)}
-          >
-            기본정보 수정
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              className="primary-button"
+              onClick={() => navigate(`/decisions/${decision.id}/edit`)}
+              disabled={deletingDecision}
+            >
+              기본정보 수정
+            </button>
+
+            <button
+              className="small-button danger-button"
+              onClick={handleDeleteDecision}
+              disabled={deletingDecision}
+            >
+              {deletingDecision ? '삭제 중...' : '본문 삭제'}
+            </button>
+          </div>
         </div>
 
         <div className="detail-grid">
@@ -463,6 +551,7 @@ function DecisionDetailPage() {
               id="status"
               value={status}
               onChange={(event) => setStatus(event.target.value)}
+              disabled={deletingDecision}
             >
               {statusOptions.map((option) => (
                 <option value={option.value} key={option.value}>
@@ -481,6 +570,7 @@ function DecisionDetailPage() {
               max="100"
               value={progressRate}
               onChange={(event) => setProgressRate(Number(event.target.value))}
+              disabled={deletingDecision}
             />
           </div>
 
@@ -492,6 +582,7 @@ function DecisionDetailPage() {
               value={progressComment}
               onChange={(event) => setProgressComment(event.target.value)}
               placeholder="예: CCTV 설치 위치 검토 완료, 견적 2개 업체 접수"
+              disabled={deletingDecision}
             />
           </div>
 
@@ -503,6 +594,7 @@ function DecisionDetailPage() {
               value={memo}
               onChange={(event) => setMemo(event.target.value)}
               placeholder="관리자 참고용 메모를 입력하세요."
+              disabled={deletingDecision}
             />
           </div>
 
@@ -511,11 +603,16 @@ function DecisionDetailPage() {
               type="button"
               className="secondary-button"
               onClick={() => navigate('/decisions')}
+              disabled={deletingDecision}
             >
               목록으로
             </button>
 
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={saving || deletingDecision}
+            >
               {saving ? '저장 중...' : '진행정보 저장'}
             </button>
           </div>
@@ -533,7 +630,7 @@ function DecisionDetailPage() {
             <input
               type="file"
               onChange={handleFileUpload}
-              disabled={uploading}
+              disabled={uploading || deletingDecision}
               hidden
             />
           </label>
@@ -569,6 +666,7 @@ function DecisionDetailPage() {
                     <button
                       className="small-button"
                       onClick={() => handleOpenAttachment(attachment.file_path)}
+                      disabled={deletingDecision}
                     >
                       열기
                     </button>
@@ -577,7 +675,10 @@ function DecisionDetailPage() {
                     <button
                       className="small-button danger-button"
                       onClick={() => handleDeleteAttachment(attachment)}
-                      disabled={deletingAttachmentId === attachment.id}
+                      disabled={
+                        deletingAttachmentId === attachment.id ||
+                        deletingDecision
+                      }
                     >
                       {deletingAttachmentId === attachment.id
                         ? '삭제 중'
