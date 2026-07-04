@@ -421,4 +421,23 @@ button {
   margin: 0;
   white-space: pre-wrap;
   line-height: 1.6;
+}.progress-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+}
+
+.progress-bar {
+  width: 90px;
+  height: 8px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+.progress-value {
+  height: 100%;
+  border-radius: 999px;
+  background: #2563eb;
 }

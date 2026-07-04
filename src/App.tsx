@@ -8,6 +8,7 @@ import ComplaintDetailPage from './pages/ComplaintDetailPage'
 import MeetingListPage from './pages/MeetingListPage'
 import MeetingFormPage from './pages/MeetingFormPage'
 import DecisionListPage from './pages/DecisionListPage'
+import DecisionFormPage from './pages/DecisionFormPage'
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
           <Route path="/meetings/new" element={<MeetingFormPage />} />
 
           <Route path="/decisions" element={<DecisionListPage />} />
+          <Route path="/decisions/new" element={<DecisionFormPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
