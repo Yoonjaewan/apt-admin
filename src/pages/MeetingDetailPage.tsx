@@ -146,7 +146,6 @@ function MeetingDetailPage() {
       }
 
       await loadAttachments(meeting.id)
-
       event.target.value = ''
     } catch (error) {
       console.error(error)
@@ -224,17 +223,34 @@ function MeetingDetailPage() {
       return
     }
 
-    const confirmed = window.confirm(
-      `회의 본문을 삭제하시겠습니까?\n\n회의명: ${meeting.meeting_title}\n\n첨부파일도 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`,
-    )
-
-    if (!confirmed) {
-      return
-    }
-
     try {
       setDeletingMeeting(true)
       setErrorMessage(null)
+
+      const { count: linkedDecisionCount, error: decisionCheckError } =
+        await supabase
+          .from('decisions')
+          .select('id', { count: 'exact', head: true })
+          .eq('meeting_id', meeting.id)
+
+      if (decisionCheckError) {
+        throw decisionCheckError
+      }
+
+      if ((linkedDecisionCount ?? 0) > 0) {
+        alert(
+          `이 회의에 연결된 의결사항이 ${linkedDecisionCount}건 있습니다.\n\n의결사항이 연결된 회의는 삭제할 수 없습니다.\n먼저 해당 의결사항을 삭제하거나 다른 회의로 변경한 후 다시 시도하세요.`,
+        )
+        return
+      }
+
+      const confirmed = window.confirm(
+        `회의 본문을 삭제하시겠습니까?\n\n회의명: ${meeting.meeting_title}\n\n첨부파일도 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`,
+      )
+
+      if (!confirmed) {
+        return
+      }
 
       const filePaths = attachments
         .map((attachment) => attachment.file_path)
@@ -274,7 +290,7 @@ function MeetingDetailPage() {
     } catch (error) {
       console.error(error)
       setErrorMessage(
-        '회의 삭제 중 오류가 발생했습니다. RLS DELETE 정책 또는 연결된 데이터 제약조건을 확인하세요.',
+        '회의 삭제 중 오류가 발생했습니다. 연결된 의결사항, RLS DELETE 정책 또는 데이터 제약조건을 확인하세요.',
       )
     } finally {
       setDeletingMeeting(false)
