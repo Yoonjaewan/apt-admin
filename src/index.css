@@ -252,4 +252,12 @@ button {
   .card-grid {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
   }
+}.success-text {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.error-text {
+  color: #b91c1c;
+  background: #fef2f2;
 }
