@@ -576,3 +576,59 @@ button {
 .file-upload-button:hover {
   background: #1d4ed8;
 }
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+.filter-keyword {
+  grid-column: span 2;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+
+.list-summary {
+  margin-bottom: 12px;
+  color: #374151;
+  font-size: 14px;
+}
+
+.list-summary strong {
+  color: #2563eb;
+}
+
+@media (max-width: 1100px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(160px, 1fr));
+  }
+
+  .filter-keyword {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 700px) {
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-keyword {
+    grid-column: span 1;
+  }
+
+  .filter-actions {
+    justify-content: stretch;
+  }
+
+  .filter-actions button {
+    flex: 1;
+  }
+}
