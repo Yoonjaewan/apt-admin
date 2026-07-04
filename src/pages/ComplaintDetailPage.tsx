@@ -77,6 +77,8 @@ function ComplaintDetailPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [deletingAttachmentId, setDeletingAttachmentId] = useState<number | null>(null)
+  const [deletingComplaint, setDeletingComplaint] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   async function loadAttachments(complaintId: number) {
@@ -291,11 +293,125 @@ function ComplaintDetailPage() {
     window.open(data.signedUrl, '_blank')
   }
 
+  async function handleDeleteAttachment(attachment: Attachment) {
+    if (supabaseConfigError || !supabase || !complaint) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `"${attachment.original_filename}" 파일을 삭제하시겠습니까?\n삭제한 첨부파일은 복구할 수 없습니다.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingAttachmentId(attachment.id)
+      setErrorMessage(null)
+
+      const { error: storageError } = await supabase.storage
+        .from('apt-files')
+        .remove([attachment.file_path])
+
+      if (storageError) {
+        throw storageError
+      }
+
+      const { error: deleteError } = await supabase
+        .from('attachments')
+        .delete()
+        .eq('id', attachment.id)
+
+      if (deleteError) {
+        throw deleteError
+      }
+
+      await loadAttachments(complaint.id)
+    } catch (error) {
+      console.error(error)
+      setErrorMessage('첨부파일 삭제 중 오류가 발생했습니다.')
+    } finally {
+      setDeletingAttachmentId(null)
+    }
+  }
+
+  async function handleDeleteComplaint() {
+    if (supabaseConfigError || !supabase || !complaint) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `민원 본문을 삭제하시겠습니까?\n\n제목: ${complaint.title}\n\n첨부파일과 처리이력도 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingComplaint(true)
+      setErrorMessage(null)
+
+      const filePaths = attachments
+        .map((attachment) => attachment.file_path)
+        .filter((filePath) => filePath && filePath.trim() !== '')
+
+      if (filePaths.length > 0) {
+        const { error: storageError } = await supabase.storage
+          .from('apt-files')
+          .remove(filePaths)
+
+        if (storageError) {
+          throw storageError
+        }
+      }
+
+      const { error: attachmentDeleteError } = await supabase
+        .from('attachments')
+        .delete()
+        .eq('target_type', 'complaint')
+        .eq('target_id', complaint.id)
+
+      if (attachmentDeleteError) {
+        throw attachmentDeleteError
+      }
+
+      const { error: historyDeleteError } = await supabase
+        .from('complaint_histories')
+        .delete()
+        .eq('complaint_id', complaint.id)
+
+      if (historyDeleteError) {
+        throw historyDeleteError
+      }
+
+      const { error: complaintDeleteError } = await supabase
+        .from('complaints')
+        .delete()
+        .eq('id', complaint.id)
+
+      if (complaintDeleteError) {
+        throw complaintDeleteError
+      }
+
+      alert('민원이 삭제되었습니다.')
+      navigate('/complaints')
+    } catch (error) {
+      console.error(error)
+      setErrorMessage('민원 삭제 중 오류가 발생했습니다. RLS DELETE 정책 또는 연결된 데이터 제약조건을 확인하세요.')
+    } finally {
+      setDeletingComplaint(false)
+    }
+  }
+
   if (loading) {
     return <p className="empty-text">민원 상세 정보를 불러오는 중입니다.</p>
   }
 
-  if (errorMessage) {
+  if (errorMessage && !complaint) {
     return <p className="empty-text error-text">{errorMessage}</p>
   }
 
@@ -310,16 +426,31 @@ function ComplaintDetailPage() {
         <p>민원 내용을 확인하고 처리상태와 답변을 등록합니다.</p>
       </div>
 
+      {errorMessage && (
+        <p className="empty-text error-text">{errorMessage}</p>
+      )}
+
       <section className="panel">
         <div className="panel-header">
           <h3>민원 기본정보</h3>
 
-          <button
-            className="primary-button"
-            onClick={() => navigate(`/complaints/${complaint.id}/edit`)}
-          >
-            기본정보 수정
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              className="primary-button"
+              onClick={() => navigate(`/complaints/${complaint.id}/edit`)}
+              disabled={deletingComplaint}
+            >
+              기본정보 수정
+            </button>
+
+            <button
+              className="small-button danger-button"
+              onClick={handleDeleteComplaint}
+              disabled={deletingComplaint}
+            >
+              {deletingComplaint ? '삭제 중...' : '본문 삭제'}
+            </button>
+          </div>
         </div>
 
         <div className="detail-grid">
@@ -395,6 +526,7 @@ function ComplaintDetailPage() {
               id="status"
               value={status}
               onChange={(event) => setStatus(event.target.value)}
+              disabled={deletingComplaint}
             >
               {statusOptions.map((option) => (
                 <option value={option.value} key={option.value}>
@@ -412,6 +544,7 @@ function ComplaintDetailPage() {
               value={managerResponse}
               onChange={(event) => setManagerResponse(event.target.value)}
               placeholder="입주민에게 공개할 처리내용을 입력하세요."
+              disabled={deletingComplaint}
             />
           </div>
 
@@ -423,6 +556,7 @@ function ComplaintDetailPage() {
               value={internalMemo}
               onChange={(event) => setInternalMemo(event.target.value)}
               placeholder="관리자만 확인할 내부 메모를 입력하세요."
+              disabled={deletingComplaint}
             />
           </div>
 
@@ -431,11 +565,16 @@ function ComplaintDetailPage() {
               type="button"
               className="secondary-button"
               onClick={() => navigate('/complaints')}
+              disabled={deletingComplaint}
             >
               목록으로
             </button>
 
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={saving || deletingComplaint}
+            >
               {saving ? '저장 중...' : '처리내용 저장'}
             </button>
           </div>
@@ -453,7 +592,7 @@ function ComplaintDetailPage() {
             <input
               type="file"
               onChange={handleFileUpload}
-              disabled={uploading}
+              disabled={uploading || deletingComplaint}
               hidden
             />
           </label>
@@ -471,6 +610,7 @@ function ComplaintDetailPage() {
                 <th>크기</th>
                 <th>등록일</th>
                 <th>열기</th>
+                <th>삭제</th>
               </tr>
             </thead>
             <tbody>
@@ -488,8 +628,23 @@ function ComplaintDetailPage() {
                     <button
                       className="small-button"
                       onClick={() => handleOpenAttachment(attachment.file_path)}
+                      disabled={deletingComplaint}
                     >
                       열기
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      className="small-button danger-button"
+                      onClick={() => handleDeleteAttachment(attachment)}
+                      disabled={
+                        deletingAttachmentId === attachment.id ||
+                        deletingComplaint
+                      }
+                    >
+                      {deletingAttachmentId === attachment.id
+                        ? '삭제 중'
+                        : '삭제'}
                     </button>
                   </td>
                 </tr>

@@ -77,6 +77,7 @@ function DecisionDetailPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [deletingAttachmentId, setDeletingAttachmentId] = useState<number | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   async function loadAttachments(decisionId: number) {
@@ -310,6 +311,50 @@ function DecisionDetailPage() {
     window.open(data.signedUrl, '_blank')
   }
 
+  async function handleDeleteAttachment(attachment: Attachment) {
+    if (supabaseConfigError || !supabase || !decision) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `"${attachment.original_filename}" 파일을 삭제하시겠습니까?\n삭제한 첨부파일은 복구할 수 없습니다.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingAttachmentId(attachment.id)
+      setErrorMessage(null)
+
+      const { error: storageError } = await supabase.storage
+        .from('apt-files')
+        .remove([attachment.file_path])
+
+      if (storageError) {
+        throw storageError
+      }
+
+      const { error: deleteError } = await supabase
+        .from('attachments')
+        .delete()
+        .eq('id', attachment.id)
+
+      if (deleteError) {
+        throw deleteError
+      }
+
+      await loadAttachments(decision.id)
+    } catch (error) {
+      console.error(error)
+      setErrorMessage('첨부파일 삭제 중 오류가 발생했습니다.')
+    } finally {
+      setDeletingAttachmentId(null)
+    }
+  }
+
   if (loading) {
     return <p className="empty-text">의결사항 상세 정보를 불러오는 중입니다.</p>
   }
@@ -506,6 +551,7 @@ function DecisionDetailPage() {
                 <th>크기</th>
                 <th>등록일</th>
                 <th>열기</th>
+                <th>삭제</th>
               </tr>
             </thead>
             <tbody>
@@ -525,6 +571,17 @@ function DecisionDetailPage() {
                       onClick={() => handleOpenAttachment(attachment.file_path)}
                     >
                       열기
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      className="small-button danger-button"
+                      onClick={() => handleDeleteAttachment(attachment)}
+                      disabled={deletingAttachmentId === attachment.id}
+                    >
+                      {deletingAttachmentId === attachment.id
+                        ? '삭제 중'
+                        : '삭제'}
                     </button>
                   </td>
                 </tr>

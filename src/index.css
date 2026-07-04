@@ -631,4 +631,17 @@ button {
   .filter-actions button {
     flex: 1;
   }
+  
+}.danger-button {
+  background: #dc2626;
+  color: #fff;
+}
+
+.danger-button:hover {
+  background: #b91c1c;
+}
+
+.danger-button:disabled {
+  background: #fca5a5;
+  cursor: not-allowed;
 }
