@@ -1,0 +1,26 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+
+import AdminLayout from './components/layout/AdminLayout'
+import DashboardPage from './pages/DashboardPage'
+import ComplaintListPage from './pages/ComplaintListPage'
+import MeetingListPage from './pages/MeetingListPage'
+import DecisionListPage from './pages/DecisionListPage'
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+        <Route element={<AdminLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/complaints" element={<ComplaintListPage />} />
+          <Route path="/meetings" element={<MeetingListPage />} />
+          <Route path="/decisions" element={<DecisionListPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
+export default App
