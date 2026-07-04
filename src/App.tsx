@@ -6,6 +6,7 @@ import ComplaintListPage from './pages/ComplaintListPage'
 import ComplaintFormPage from './pages/ComplaintFormPage'
 import ComplaintDetailPage from './pages/ComplaintDetailPage'
 import MeetingListPage from './pages/MeetingListPage'
+import MeetingFormPage from './pages/MeetingFormPage'
 import DecisionListPage from './pages/DecisionListPage'
 
 function App() {
@@ -22,6 +23,8 @@ function App() {
           <Route path="/complaints/:id" element={<ComplaintDetailPage />} />
 
           <Route path="/meetings" element={<MeetingListPage />} />
+          <Route path="/meetings/new" element={<MeetingFormPage />} />
+
           <Route path="/decisions" element={<DecisionListPage />} />
         </Route>
       </Routes>
