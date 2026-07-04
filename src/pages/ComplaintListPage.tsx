@@ -110,12 +110,13 @@ function ComplaintListPage() {
                 <th>위치</th>
                 <th>상태</th>
                 <th>담당자</th>
+                <th>관리</th>
               </tr>
             </thead>
             <tbody>
               {complaints.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="table-empty">
+                  <td colSpan={8} className="table-empty">
                     등록된 민원이 없습니다.
                   </td>
                 </tr>
@@ -135,6 +136,14 @@ function ComplaintListPage() {
                       </span>
                     </td>
                     <td>{complaint.assigned_to_name ?? '-'}</td>
+                    <td>
+                      <button
+                        className="small-button"
+                        onClick={() => navigate(`/complaints/${complaint.id}`)}
+                      >
+                        상세
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

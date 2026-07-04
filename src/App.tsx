@@ -4,6 +4,7 @@ import AdminLayout from './components/layout/AdminLayout'
 import DashboardPage from './pages/DashboardPage'
 import ComplaintListPage from './pages/ComplaintListPage'
 import ComplaintFormPage from './pages/ComplaintFormPage'
+import ComplaintDetailPage from './pages/ComplaintDetailPage'
 import MeetingListPage from './pages/MeetingListPage'
 import DecisionListPage from './pages/DecisionListPage'
 
@@ -18,6 +19,7 @@ function App() {
 
           <Route path="/complaints" element={<ComplaintListPage />} />
           <Route path="/complaints/new" element={<ComplaintFormPage />} />
+          <Route path="/complaints/:id" element={<ComplaintDetailPage />} />
 
           <Route path="/meetings" element={<MeetingListPage />} />
           <Route path="/decisions" element={<DecisionListPage />} />

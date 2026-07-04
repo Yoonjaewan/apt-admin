@@ -374,4 +374,51 @@ button {
 .status-on_hold {
   background: #f5f3ff;
   color: #6d28d9;
+}.small-button {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.small-button:hover {
+  background: #f3f4f6;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.detail-grid > div {
+  background: #f9fafb;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.detail-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.readonly-block {
+  background: #f9fafb;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 14px;
+}
+
+.readonly-block p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
 }
