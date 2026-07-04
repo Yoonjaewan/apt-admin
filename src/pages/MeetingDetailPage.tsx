@@ -192,6 +192,17 @@ function MeetingDetailPage() {
       </div>
 
       <section className="panel">
+        <div className="panel-header">
+          <h3>회의 기본정보</h3>
+
+          <button
+            className="primary-button"
+            onClick={() => navigate(`/meetings/${meeting.id}/edit`)}
+          >
+            회의 정보 수정
+          </button>
+        </div>
+
         <div className="detail-grid">
           <div>
             <span className="detail-label">회의번호</span>
