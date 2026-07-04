@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/layout/AdminLayout'
 import DashboardPage from './pages/DashboardPage'
 import ComplaintListPage from './pages/ComplaintListPage'
+import ComplaintFormPage from './pages/ComplaintFormPage'
 import MeetingListPage from './pages/MeetingListPage'
 import DecisionListPage from './pages/DecisionListPage'
 
@@ -14,7 +15,10 @@ function App() {
 
         <Route element={<AdminLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+
           <Route path="/complaints" element={<ComplaintListPage />} />
+          <Route path="/complaints/new" element={<ComplaintFormPage />} />
+
           <Route path="/meetings" element={<MeetingListPage />} />
           <Route path="/decisions" element={<DecisionListPage />} />
         </Route>
