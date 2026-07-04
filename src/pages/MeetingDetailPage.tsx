@@ -33,6 +33,7 @@ function MeetingDetailPage() {
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<number | null>(null)
+  const [deletingMeeting, setDeletingMeeting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   async function loadAttachments(meetingId: number) {
@@ -217,11 +218,74 @@ function MeetingDetailPage() {
     }
   }
 
+  async function handleDeleteMeeting() {
+    if (supabaseConfigError || !supabase || !meeting) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `회의 본문을 삭제하시겠습니까?\n\n회의명: ${meeting.meeting_title}\n\n첨부파일도 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingMeeting(true)
+      setErrorMessage(null)
+
+      const filePaths = attachments
+        .map((attachment) => attachment.file_path)
+        .filter((filePath) => filePath && filePath.trim() !== '')
+
+      if (filePaths.length > 0) {
+        const { error: storageError } = await supabase.storage
+          .from('apt-files')
+          .remove(filePaths)
+
+        if (storageError) {
+          throw storageError
+        }
+      }
+
+      const { error: attachmentDeleteError } = await supabase
+        .from('attachments')
+        .delete()
+        .eq('target_type', 'meeting')
+        .eq('target_id', meeting.id)
+
+      if (attachmentDeleteError) {
+        throw attachmentDeleteError
+      }
+
+      const { error: meetingDeleteError } = await supabase
+        .from('meetings')
+        .delete()
+        .eq('id', meeting.id)
+
+      if (meetingDeleteError) {
+        throw meetingDeleteError
+      }
+
+      alert('회의가 삭제되었습니다.')
+      navigate('/meetings')
+    } catch (error) {
+      console.error(error)
+      setErrorMessage(
+        '회의 삭제 중 오류가 발생했습니다. RLS DELETE 정책 또는 연결된 데이터 제약조건을 확인하세요.',
+      )
+    } finally {
+      setDeletingMeeting(false)
+    }
+  }
+
   if (loading) {
     return <p className="empty-text">회의 상세 정보를 불러오는 중입니다.</p>
   }
 
-  if (errorMessage) {
+  if (errorMessage && !meeting) {
     return <p className="empty-text error-text">{errorMessage}</p>
   }
 
@@ -236,16 +300,31 @@ function MeetingDetailPage() {
         <p>입주자대표회의 정보와 회의록·자료 첨부파일을 관리합니다.</p>
       </div>
 
+      {errorMessage && (
+        <p className="empty-text error-text">{errorMessage}</p>
+      )}
+
       <section className="panel">
         <div className="panel-header">
           <h3>회의 기본정보</h3>
 
-          <button
-            className="primary-button"
-            onClick={() => navigate(`/meetings/${meeting.id}/edit`)}
-          >
-            회의 정보 수정
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              className="primary-button"
+              onClick={() => navigate(`/meetings/${meeting.id}/edit`)}
+              disabled={deletingMeeting}
+            >
+              회의 정보 수정
+            </button>
+
+            <button
+              className="small-button danger-button"
+              onClick={handleDeleteMeeting}
+              disabled={deletingMeeting}
+            >
+              {deletingMeeting ? '삭제 중...' : '본문 삭제'}
+            </button>
+          </div>
         </div>
 
         <div className="detail-grid">
@@ -302,7 +381,7 @@ function MeetingDetailPage() {
             <input
               type="file"
               onChange={handleFileUpload}
-              disabled={uploading}
+              disabled={uploading || deletingMeeting}
               hidden
             />
           </label>
@@ -338,6 +417,7 @@ function MeetingDetailPage() {
                     <button
                       className="small-button"
                       onClick={() => handleOpenAttachment(attachment.file_path)}
+                      disabled={deletingMeeting}
                     >
                       열기
                     </button>
@@ -346,7 +426,10 @@ function MeetingDetailPage() {
                     <button
                       className="small-button danger-button"
                       onClick={() => handleDeleteAttachment(attachment)}
-                      disabled={deletingAttachmentId === attachment.id}
+                      disabled={
+                        deletingAttachmentId === attachment.id ||
+                        deletingMeeting
+                      }
                     >
                       {deletingAttachmentId === attachment.id
                         ? '삭제 중'
@@ -365,6 +448,7 @@ function MeetingDetailPage() {
           type="button"
           className="secondary-button"
           onClick={() => navigate('/meetings')}
+          disabled={deletingMeeting}
         >
           목록으로
         </button>
