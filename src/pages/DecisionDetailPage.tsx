@@ -1,0 +1,412 @@
+import { FormEvent, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { supabase, supabaseConfigError } from '../lib/supabaseClient'
+
+type DecisionDetail = {
+  id: number
+  meeting_id: number | null
+  agenda_title: string
+  decision_content: string
+  manager_name: string | null
+  related_department: string | null
+  due_date: string | null
+  status: string
+  progress_rate: number
+  memo: string | null
+  created_at: string
+  updated_at: string
+}
+
+type DecisionHistory = {
+  id: number
+  previous_status: string | null
+  new_status: string | null
+  previous_progress_rate: number | null
+  new_progress_rate: number | null
+  comment: string | null
+  created_at: string
+}
+
+type MeetingInfo = {
+  id: number
+  meeting_title: string
+  meeting_date: string
+  meeting_place: string | null
+}
+
+const statusLabels: Record<string, string> = {
+  waiting: '대기',
+  in_progress: '진행중',
+  completed: '완료',
+  on_hold: '보류',
+  cancelled: '취소',
+}
+
+const statusOptions = [
+  { value: 'waiting', label: '대기' },
+  { value: 'in_progress', label: '진행중' },
+  { value: 'completed', label: '완료' },
+  { value: 'on_hold', label: '보류' },
+  { value: 'cancelled', label: '취소' },
+]
+
+function DecisionDetailPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+
+  const [decision, setDecision] = useState<DecisionDetail | null>(null)
+  const [meeting, setMeeting] = useState<MeetingInfo | null>(null)
+  const [histories, setHistories] = useState<DecisionHistory[]>([])
+
+  const [status, setStatus] = useState('waiting')
+  const [progressRate, setProgressRate] = useState(0)
+  const [progressComment, setProgressComment] = useState('')
+  const [memo, setMemo] = useState('')
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function loadDecision() {
+      if (supabaseConfigError || !supabase) {
+        setErrorMessage('Supabase 연결 설정을 확인하세요.')
+        setLoading(false)
+        return
+      }
+
+      if (!id) {
+        setErrorMessage('의결사항 번호가 없습니다.')
+        setLoading(false)
+        return
+      }
+
+      try {
+        setLoading(true)
+
+        const { data: decisionData, error: decisionError } = await supabase
+          .from('decisions')
+          .select('*')
+          .eq('id', Number(id))
+          .single()
+
+        if (decisionError) {
+          throw decisionError
+        }
+
+        setDecision(decisionData)
+        setStatus(decisionData.status)
+        setProgressRate(decisionData.progress_rate)
+        setMemo(decisionData.memo ?? '')
+
+        if (decisionData.meeting_id) {
+          const { data: meetingData, error: meetingError } = await supabase
+            .from('meetings')
+            .select('id, meeting_title, meeting_date, meeting_place')
+            .eq('id', decisionData.meeting_id)
+            .single()
+
+          if (meetingError) {
+            throw meetingError
+          }
+
+          setMeeting(meetingData)
+        }
+
+        const { data: historyData, error: historyError } = await supabase
+          .from('decision_histories')
+          .select(
+            'id, previous_status, new_status, previous_progress_rate, new_progress_rate, comment, created_at',
+          )
+          .eq('decision_id', Number(id))
+          .order('created_at', { ascending: false })
+
+        if (historyError) {
+          throw historyError
+        }
+
+        setHistories(historyData ?? [])
+        setErrorMessage(null)
+      } catch (error) {
+        console.error(error)
+        setErrorMessage('의결사항 상세 정보를 불러오는 중 오류가 발생했습니다.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadDecision()
+  }, [id])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (supabaseConfigError || !supabase || !decision) {
+      setErrorMessage('Supabase 연결 설정을 확인하세요.')
+      return
+    }
+
+    if (progressRate < 0 || progressRate > 100) {
+      setErrorMessage('진행률은 0부터 100 사이로 입력하세요.')
+      return
+    }
+
+    try {
+      setSaving(true)
+      setErrorMessage(null)
+
+      const previousStatus = decision.status
+      const previousProgressRate = decision.progress_rate
+
+      const { error: updateError } = await supabase
+        .from('decisions')
+        .update({
+          status,
+          progress_rate: progressRate,
+          memo: memo.trim() || null,
+        })
+        .eq('id', decision.id)
+
+      if (updateError) {
+        throw updateError
+      }
+
+      const historyComment =
+        progressComment.trim() || '의결사항 진행정보가 변경되었습니다.'
+
+      const { error: historyError } = await supabase
+        .from('decision_histories')
+        .insert({
+          decision_id: decision.id,
+          previous_status: previousStatus,
+          new_status: status,
+          previous_progress_rate: previousProgressRate,
+          new_progress_rate: progressRate,
+          comment: historyComment,
+        })
+
+      if (historyError) {
+        throw historyError
+      }
+
+      navigate('/decisions')
+    } catch (error) {
+      console.error(error)
+      setErrorMessage('의결사항 진행정보 저장 중 오류가 발생했습니다.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return <p className="empty-text">의결사항 상세 정보를 불러오는 중입니다.</p>
+  }
+
+  if (errorMessage) {
+    return <p className="empty-text error-text">{errorMessage}</p>
+  }
+
+  if (!decision) {
+    return <p className="empty-text">의결사항 정보를 찾을 수 없습니다.</p>
+  }
+
+  return (
+    <div>
+      <div className="page-title">
+        <h2>의결사항 상세</h2>
+        <p>입대의 의결사항의 진행상태, 진행률, 처리이력을 관리합니다.</p>
+      </div>
+
+      <section className="panel">
+        <div className="detail-grid">
+          <div>
+            <span className="detail-label">의결번호</span>
+            <strong>{decision.id}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">회의일자</span>
+            <strong>{meeting?.meeting_date ?? '-'}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">회의명</span>
+            <strong>{meeting?.meeting_title ?? '-'}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">담당자</span>
+            <strong>{decision.manager_name ?? '-'}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">관련 부서</span>
+            <strong>{decision.related_department ?? '-'}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">완료 목표일</span>
+            <strong>{decision.due_date ?? '-'}</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">현재 상태</span>
+            <span className={`status-badge status-${decision.status}`}>
+              {statusLabels[decision.status] ?? decision.status}
+            </span>
+          </div>
+
+          <div>
+            <span className="detail-label">현재 진행률</span>
+            <strong>{decision.progress_rate}%</strong>
+          </div>
+
+          <div>
+            <span className="detail-label">최근 수정일</span>
+            <strong>{decision.updated_at.slice(0, 10)}</strong>
+          </div>
+        </div>
+
+        <div className="readonly-block">
+          <span className="detail-label">안건명</span>
+          <p>{decision.agenda_title}</p>
+        </div>
+
+        <div className="readonly-block">
+          <span className="detail-label">의결내용</span>
+          <p>{decision.decision_content}</p>
+        </div>
+
+        <div className="readonly-block">
+          <span className="detail-label">기존 메모</span>
+          <p>{decision.memo ?? '-'}</p>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h3>진행정보 수정</h3>
+        </div>
+
+        <form className="form" onSubmit={handleSubmit}>
+          <div className="form-row">
+            <label htmlFor="status">진행상태</label>
+            <select
+              id="status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              {statusOptions.map((option) => (
+                <option value={option.value} key={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-row">
+            <label htmlFor="progressRate">진행률</label>
+            <input
+              id="progressRate"
+              type="number"
+              min="0"
+              max="100"
+              value={progressRate}
+              onChange={(event) => setProgressRate(Number(event.target.value))}
+            />
+          </div>
+
+          <div className="form-row">
+            <label htmlFor="progressComment">진행내용</label>
+            <textarea
+              id="progressComment"
+              rows={5}
+              value={progressComment}
+              onChange={(event) => setProgressComment(event.target.value)}
+              placeholder="예: CCTV 설치 위치 검토 완료, 견적 2개 업체 접수"
+            />
+          </div>
+
+          <div className="form-row">
+            <label htmlFor="memo">내부 메모</label>
+            <textarea
+              id="memo"
+              rows={4}
+              value={memo}
+              onChange={(event) => setMemo(event.target.value)}
+              placeholder="관리자 참고용 메모를 입력하세요."
+            />
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => navigate('/decisions')}
+            >
+              목록으로
+            </button>
+
+            <button type="submit" className="primary-button" disabled={saving}>
+              {saving ? '저장 중...' : '진행정보 저장'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h3>진행이력</h3>
+        </div>
+
+        {histories.length === 0 ? (
+          <p className="empty-text">아직 진행이력이 없습니다.</p>
+        ) : (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>일시</th>
+                <th>이전 상태</th>
+                <th>변경 상태</th>
+                <th>이전 진행률</th>
+                <th>변경 진행률</th>
+                <th>진행내용</th>
+              </tr>
+            </thead>
+            <tbody>
+              {histories.map((history) => (
+                <tr key={history.id}>
+                  <td>{history.created_at.slice(0, 16).replace('T', ' ')}</td>
+                  <td>
+                    {history.previous_status
+                      ? statusLabels[history.previous_status] ??
+                        history.previous_status
+                      : '-'}
+                  </td>
+                  <td>
+                    {history.new_status
+                      ? statusLabels[history.new_status] ?? history.new_status
+                      : '-'}
+                  </td>
+                  <td>
+                    {history.previous_progress_rate !== null
+                      ? `${history.previous_progress_rate}%`
+                      : '-'}
+                  </td>
+                  <td>
+                    {history.new_progress_rate !== null
+                      ? `${history.new_progress_rate}%`
+                      : '-'}
+                  </td>
+                  <td>{history.comment ?? '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export default DecisionDetailPage

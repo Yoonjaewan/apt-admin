@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
+import ProtectedRoute from './components/auth/ProtectedRoute'
 import AdminLayout from './components/layout/AdminLayout'
+import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import ComplaintListPage from './pages/ComplaintListPage'
 import ComplaintFormPage from './pages/ComplaintFormPage'
@@ -9,25 +11,31 @@ import MeetingListPage from './pages/MeetingListPage'
 import MeetingFormPage from './pages/MeetingFormPage'
 import DecisionListPage from './pages/DecisionListPage'
 import DecisionFormPage from './pages/DecisionFormPage'
+import DecisionDetailPage from './pages/DecisionDetailPage'
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/login" element={<LoginPage />} />
 
-        <Route element={<AdminLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-          <Route path="/complaints" element={<ComplaintListPage />} />
-          <Route path="/complaints/new" element={<ComplaintFormPage />} />
-          <Route path="/complaints/:id" element={<ComplaintDetailPage />} />
+          <Route element={<AdminLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
 
-          <Route path="/meetings" element={<MeetingListPage />} />
-          <Route path="/meetings/new" element={<MeetingFormPage />} />
+            <Route path="/complaints" element={<ComplaintListPage />} />
+            <Route path="/complaints/new" element={<ComplaintFormPage />} />
+            <Route path="/complaints/:id" element={<ComplaintDetailPage />} />
 
-          <Route path="/decisions" element={<DecisionListPage />} />
-          <Route path="/decisions/new" element={<DecisionFormPage />} />
+            <Route path="/meetings" element={<MeetingListPage />} />
+            <Route path="/meetings/new" element={<MeetingFormPage />} />
+
+            <Route path="/decisions" element={<DecisionListPage />} />
+            <Route path="/decisions/new" element={<DecisionFormPage />} />
+            <Route path="/decisions/:id" element={<DecisionDetailPage />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>

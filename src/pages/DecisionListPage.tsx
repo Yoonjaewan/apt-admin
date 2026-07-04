@@ -103,12 +103,13 @@ function DecisionListPage() {
                 <th>목표일</th>
                 <th>진행률</th>
                 <th>상태</th>
+                <th>관리</th>
               </tr>
             </thead>
             <tbody>
               {decisions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="table-empty">
+                  <td colSpan={9} className="table-empty">
                     등록된 의결사항이 없습니다.
                   </td>
                 </tr>
@@ -136,6 +137,14 @@ function DecisionListPage() {
                       <span className={`status-badge status-${decision.status}`}>
                         {statusLabels[decision.status] ?? decision.status}
                       </span>
+                    </td>
+                    <td>
+                      <button
+                        className="small-button"
+                        onClick={() => navigate(`/decisions/${decision.id}`)}
+                      >
+                        상세
+                      </button>
                     </td>
                   </tr>
                 ))
