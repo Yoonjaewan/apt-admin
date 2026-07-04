@@ -534,4 +534,12 @@ button {
 
 .logout-button:hover {
   background: #f3f4f6;
+}.notice-box {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 22px;
+  color: #374151;
+  line-height: 1.6;
 }
